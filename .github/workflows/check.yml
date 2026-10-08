@@ -1,0 +1,29 @@
+name: Comprobar
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Pruebas de la Raspberry Pi
+        run: pip install requests && cd pi && python -m unittest test_alarma.py
+      - name: Pruebas del planificador
+        run: npm test
+      - name: Tipos
+        run: npx tsc --noEmit
+      - name: Compilación
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://ejemplo.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ejemplo

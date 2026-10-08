@@ -1,0 +1,263 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+
+  /* Mismo sistema que Carga Kia VBI y Cerebro ALR, en granate */
+  --color-bg: #fbf3f2;
+  --color-sidebar: #f6e3e1;
+  --color-surface: #ffffff;
+  --color-ink: #2a1414;
+  --color-muted: #5b4646;
+  --color-line: #ecc9c5;
+  --color-field: #b98580;
+  --color-hover: #f9e9e7;
+  --color-brand: #be123c;
+  --color-accent: #9f1239;
+  --color-on-accent: #ffffff;
+  --color-accent-soft: #fde2e6;
+  --color-cta: #9f1239;
+  --color-on-cta: #ffffff;
+  --color-danger: #b91c1c;
+  --color-success: #15803d;
+  --color-placeholder: #7a6363;
+
+  /* Semáforo de precios */
+  --color-cheap: #15803d;
+  --color-cheap-soft: #dcfce7;
+  --color-mid: #b7791f;
+  --color-mid-soft: #fef3c7;
+  --color-pricey: #dc2626;
+  --color-pricey-soft: #fee2e2;
+
+  /* Consumo: casa / coche (validado para daltonismo) */
+  --color-home: #1d4ed8;
+  --color-car: #c2410c;
+
+  --ease-snappy: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+}
+
+@layer base {
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --color-bg: #1a0a0e;
+      --color-sidebar: #240f16;
+      --color-surface: #2b121a;
+      --color-ink: #fbecee;
+      --color-muted: #cfb0b5;
+      --color-line: #4a2029;
+      --color-field: #8a4a55;
+      --color-hover: #3a1822;
+      --color-brand: #fb7185;
+      --color-accent: #fb7185;
+      --color-on-accent: #1a0a0e;
+      --color-accent-soft: #4c1d28;
+      --color-cta: #e11d48;
+      --color-on-cta: #ffffff;
+      --color-danger: #fca5a5;
+      --color-success: #4ade80;
+      --color-placeholder: #a8878d;
+      --color-cheap: #22c55e;
+      --color-cheap-soft: #123a26;
+      --color-mid: #eab308;
+      --color-mid-soft: #3b3210;
+      --color-pricey: #ef4444;
+      --color-pricey-soft: #44191c;
+      --color-home: #3b82f6;
+      --color-car: #ea580c;
+    }
+  }
+
+  :root {
+    color-scheme: light dark;
+  }
+
+  html,
+  body {
+    overflow-x: clip;
+  }
+
+  body {
+    @apply bg-bg font-sans text-ink antialiased;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  button:not(:disabled),
+  [role="button"],
+  summary,
+  label:has(input[type="radio"]),
+  label:has(input[type="checkbox"]) {
+    cursor: pointer;
+  }
+
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .nav-item {
+    @apply flex items-center gap-3 rounded-lg px-3 py-2 text-[15px] font-medium text-ink/80 transition-colors hover:bg-hover hover:text-ink;
+  }
+  .nav-item-active {
+    @apply bg-accent-soft text-accent hover:bg-accent-soft hover:text-accent;
+  }
+
+  .skip-link {
+    @apply fixed left-3 top-3 z-50 -translate-y-20 rounded-xl bg-accent px-4 py-2 font-semibold text-on-accent focus:translate-y-0;
+  }
+
+  .input {
+    @apply w-full rounded-xl border border-field bg-surface px-3 py-2 text-base outline-none transition-colors placeholder:text-placeholder focus:border-accent md:text-[15px];
+  }
+  .select-pill {
+    @apply min-h-11 cursor-pointer appearance-none rounded-xl border border-field bg-surface px-3 py-2 text-base text-ink outline-none focus:border-accent md:text-[15px];
+  }
+
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-cta px-4 py-2 text-[15px] font-semibold text-on-cta transition-[filter,opacity,transform] duration-150 ease-snappy hover:brightness-110 active:scale-[0.97] active:brightness-95 disabled:cursor-wait disabled:opacity-60;
+  }
+  .btn-soft {
+    @apply inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border border-field bg-surface px-3.5 py-2 text-[15px] font-medium text-ink transition-[background-color,transform] duration-150 ease-snappy hover:bg-hover active:scale-[0.97] disabled:opacity-60;
+  }
+  .btn-danger {
+    @apply inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-[15px] font-medium text-danger transition-[background-color,transform] duration-150 ease-snappy hover:bg-danger/10 active:scale-[0.97];
+  }
+
+  .panel {
+    @apply rounded-2xl border border-line bg-surface;
+  }
+
+  .page-title {
+    @apply text-[28px] font-bold leading-tight tracking-tight;
+  }
+
+  .tab {
+    @apply inline-flex min-h-11 items-center rounded-full px-4 text-[15px] font-medium text-muted transition-[background-color,color,transform] duration-150 ease-snappy hover:bg-hover hover:text-ink active:scale-[0.97];
+  }
+  .tab-active {
+    @apply bg-ink text-bg hover:bg-ink hover:text-bg;
+  }
+
+
+  /* Interruptor estilo iPhone (51 × 31, verde iOS) */
+  .ios-switch {
+    @apply relative inline-flex h-[31px] w-[51px] shrink-0 items-center rounded-full bg-[#e9e9eb] p-[2px] transition-colors duration-200 ease-snappy disabled:opacity-60 dark:bg-[#39393d];
+  }
+  .ios-switch.is-on {
+    background: #34c759;
+  }
+  .ios-switch__knob {
+    @apply block h-[27px] w-[27px] rounded-full bg-white shadow-[0_3px_8px_rgb(0_0_0/0.15),0_3px_1px_rgb(0_0_0/0.06)] transition-transform duration-200 ease-snappy;
+  }
+  .ios-switch.is-on .ios-switch__knob {
+    transform: translateX(20px);
+  }
+  .ios-switch:active .ios-switch__knob {
+    width: 31px;
+  }
+  .ios-switch.is-on:active .ios-switch__knob {
+    transform: translateX(16px);
+  }
+
+  /* Selector segmentado estilo iPhone */
+  .ios-segmented {
+    @apply relative flex rounded-[9px] bg-[#7676801f] p-[2px] dark:bg-[#7676803d];
+  }
+  .ios-segmented__thumb {
+    @apply absolute bottom-[2px] left-[2px] top-[2px] rounded-[7px] bg-white shadow-[0_3px_8px_rgb(0_0_0/0.12),0_3px_1px_rgb(0_0_0/0.04)] transition-transform duration-200 ease-snappy dark:bg-[#636366];
+  }
+  .ios-segmented__item {
+    @apply relative z-10 min-h-9 flex-1 rounded-[7px] text-[15px] font-medium text-ink;
+  }
+  .ios-segmented__item.is-selected {
+    @apply font-semibold;
+  }
+
+  .tone-green { @apply bg-cheap-soft text-cheap; }
+  .tone-yellow { @apply bg-mid-soft text-mid; }
+  .tone-red { @apply bg-pricey-soft text-pricey; }
+  .bar-green { @apply bg-cheap; }
+  .bar-yellow { @apply bg-mid; }
+  .bar-red { @apply bg-pricey; }
+
+  /* Respuesta al dedo para elementos pulsables sueltos (pastillas, enlaces de acción) */
+  .pressable {
+    @apply transition-[background-color,border-color,color,transform] duration-150 ease-snappy active:scale-[0.97];
+  }
+
+  /* Barras del gráfico: crecen desde abajo al cargar (una vez por visita, no en cada toque) */
+  .chart-bar {
+    transform-origin: bottom;
+  }
+
+  .skeleton {
+    @apply rounded-2xl bg-hover;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .chart-bar {
+    animation: bar-grow 320ms var(--ease-snappy) both;
+  }
+  .skeleton {
+    animation: skeleton-pulse 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes bar-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .motion-enter {
+    animation: motion-enter 180ms var(--ease-snappy) both;
+  }
+}
+
+@keyframes motion-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .alarm-pulse {
+    animation: alarm-pulse 1.2s ease-in-out infinite;
+  }
+}
+@keyframes alarm-pulse {
+  50% {
+    filter: brightness(1.25);
+  }
+}

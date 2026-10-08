@@ -1,0 +1,22 @@
+node_modules/
+.next/
+out/
+.vercel/
+*.tsbuildinfo
+next-env.d.ts
+
+# Claves: nunca subir a GitHub
+.env
+.env.local
+.env*.local
+
+npm-debug.log*
+.DS_Store
+
+# Informes de diseño locales (no son parte de la app)
+motion-audits/
+.impeccable/
+
+__pycache__/
+*.pyc
+pi/config.env

@@ -1,0 +1,14 @@
+[Unit]
+Description=Alarma del trastero
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/opt/alarma/venv/bin/python /opt/alarma/alarma.py --config /etc/alarma/config.env
+Restart=always
+RestartSec=5
+User=root
+WatchdogSec=0
+
+[Install]
+WantedBy=multi-user.target
