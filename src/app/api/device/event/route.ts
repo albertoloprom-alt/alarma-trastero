@@ -6,6 +6,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const MIME: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", mp4: "video/mp4" };
+const MEDIA_PATH = /^\d{4}-\d{2}-\d{2}\/[A-Za-z0-9_-]+\.(jpg|jpeg|png|mp4)$/;
 
 /**
  * La Raspberry Pi envía aquí cada evento (multipart: kind, detail, by, at y ficheros "media").
@@ -32,6 +33,10 @@ export async function POST(request: Request) {
     const path = `${at.toISOString().slice(0, 10)}/${at.getTime()}-${kind}-${i}.${ext}`;
     const { error } = await db.storage.from("alarm-media").upload(path, Buffer.from(await f.arrayBuffer()), { contentType: MIME[ext], upsert: true });
     if (!error) media.push(path);
+  }
+  // Ficheros grandes ya subidos por la Pi con una URL firmada de /api/device/upload
+  for (const p of form.getAll("media_path").map(String).slice(0, 10)) {
+    if (MEDIA_PATH.test(p)) media.push(p);
   }
 
   const { data: ev } = await db.from("alarm_events").insert({ at: at.toISOString(), kind, detail, by, media }).select("id").single();

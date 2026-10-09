@@ -60,8 +60,10 @@ export async function checkDeviceKey(db: SupabaseClient, key: string | null) {
   if (!key) return false;
   const { data } = await db.from("app_secrets").select("value").eq("name", "alarm_device_key_hash").maybeSingle();
   if (!data?.value) return false;
-  const hash = crypto.createHash("sha256").update(key).digest("hex");
-  return crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(String(data.value)));
+  const hash = Buffer.from(crypto.createHash("sha256").update(key).digest("hex"));
+  const stored = Buffer.from(String(data.value));
+  // timingSafeEqual lanza una excepción si las longitudes no coinciden
+  return hash.length === stored.length && crypto.timingSafeEqual(hash, stored);
 }
 
 export function newDeviceKey() {

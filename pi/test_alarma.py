@@ -164,3 +164,76 @@ class AlarmTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FakeResp:
+    def __init__(self, status, body=None):
+        self.status_code = status
+        self.ok = 200 <= status < 300
+        self._body = body or {}
+        self.text = ""
+
+    def json(self):
+        return self._body
+
+
+class OutboxSendTests(unittest.TestCase):
+    """Envío de eventos: los vídeos grandes van por URL firmada (Vercel no admite más de 4,5 MB)."""
+
+    def setUp(self):
+        import tempfile
+        from unittest import mock
+
+        self.tmp = Path(tempfile.mkdtemp())
+        self.box = alarma.Outbox.__new__(alarma.Outbox)  # sin el hilo de envío
+        self.box.cfg = alarma.Config("https://x.supabase.co", "pk", "https://app", "clave", data_dir=self.tmp)
+        self.calls = []
+        self.responses = {}
+        self.mock = mock
+
+    def fake(self, method):
+        def f(url, **kw):
+            self.calls.append((method, url, kw))
+            return self.responses.get((method, url.split("?")[0]), FakeResp(200))
+        return f
+
+    def send(self, item):
+        with self.mock.patch.object(alarma.requests, "post", self.fake("POST")), \
+             self.mock.patch.object(alarma.requests, "put", self.fake("PUT")):
+            return self.box._send(item)
+
+    def test_foto_pequena_va_en_el_evento(self):
+        foto = self.tmp / "1.jpg"
+        foto.write_bytes(b"x" * 1000)
+        self.assertTrue(self.send({"kind": "alarm", "at": "2026-10-09T10:00:00+00:00", "media": [str(foto)]}))
+        self.assertEqual([c[1] for c in self.calls], ["https://app/api/device/event"])
+        self.assertIsNotNone(self.calls[0][2]["files"])
+
+    def test_video_grande_va_por_url_firmada(self):
+        video = self.tmp / "1.mp4"
+        video.write_bytes(b"x" * (alarma.Outbox.DIRECT_MAX + 1))
+        self.responses[("POST", "https://app/api/device/upload")] = FakeResp(200, {"path": "2026-10-09/v.mp4", "url": "https://s/up"})
+        self.assertTrue(self.send({"kind": "snapshot", "at": "2026-10-09T10:00:00+00:00", "media": [str(video)]}))
+        self.assertEqual([c[0] + " " + c[1] for c in self.calls],
+                         ["POST https://app/api/device/upload", "PUT https://s/up", "POST https://app/api/device/event"])
+        self.assertEqual(self.calls[2][2]["data"]["media_path"], ["2026-10-09/v.mp4"])
+        self.assertIsNone(self.calls[2][2]["files"])
+
+    def test_no_repite_la_subida_si_falla_el_evento(self):
+        video = self.tmp / "2.mp4"
+        video.write_bytes(b"x" * (alarma.Outbox.DIRECT_MAX + 1))
+        self.responses[("POST", "https://app/api/device/upload")] = FakeResp(200, {"path": "2026-10-09/v.mp4", "url": "https://s/up"})
+        self.responses[("POST", "https://app/api/device/event")] = FakeResp(503)
+        item = {"kind": "snapshot", "at": "2026-10-09T10:00:00+00:00", "media": [str(video)]}
+        self.assertFalse(self.send(item))
+        self.responses[("POST", "https://app/api/device/event")] = FakeResp(200)
+        self.calls.clear()
+        self.assertTrue(self.send(item))
+        self.assertEqual([c[1] for c in self.calls], ["https://app/api/device/event"])
+        self.assertEqual(self.calls[0][2]["data"]["media_path"], ["2026-10-09/v.mp4"])
+
+    def test_reintenta_sin_clave_y_descarta_lo_invalido(self):
+        self.responses[("POST", "https://app/api/device/event")] = FakeResp(401)
+        self.assertFalse(self.send({"kind": "motion"}))
+        self.responses[("POST", "https://app/api/device/event")] = FakeResp(413)
+        self.assertTrue(self.send({"kind": "motion"}))

@@ -230,6 +230,10 @@ class Camera:
 
 
 # ---------------------------------------------------------------- cola de eventos (sobrevive a cortes)
+class UploadError(Exception):
+    pass
+
+
 class Outbox:
     def __init__(self, cfg: Config):
         self.cfg = cfg
@@ -244,17 +248,57 @@ class Outbox:
         log.info("evento %s %s", kind, detail or "")
         self.wake.set()
 
+    # Vercel rechaza peticiones de más de 4,5 MB: lo que pase de este tamaño (los vídeos) se sube
+    # directamente a Supabase Storage con una URL firmada y en el evento solo va su ruta.
+    DIRECT_MAX = 3 * 1024 * 1024
+
+    def _upload_direct(self, p: Path, at: str) -> str | None:
+        """Sube un fichero grande con una URL firmada. Devuelve su ruta en el almacenamiento, o None si falla."""
+        headers = {"x-device-key": self.cfg.device_key}
+        r = requests.post(f"{self.cfg.app_url}/api/device/upload", json={"name": p.name, "at": at}, headers=headers, timeout=20)
+        if r.status_code != 200:
+            raise UploadError(r.status_code)
+        info = r.json()
+        ctype = "video/mp4" if p.suffix == ".mp4" else "image/jpeg"
+        with p.open("rb") as fh:
+            up = requests.put(info["url"], data=fh, headers={"Content-Type": ctype, "x-upsert": "true", "apikey": self.cfg.supabase_key},
+                              timeout=300)
+        if not up.ok:
+            raise UploadError(up.status_code)
+        return info["path"]
+
     def _send(self, item: dict) -> bool:
+        """True si el evento ya no hay que reintentarlo (enviado, o rechazado sin remedio)."""
         files = []
         try:
+            data: dict = {k: v for k, v in item.items() if k not in ("media", "media_paths") and v is not None}
+            # rutas de ficheros grandes ya subidos en un intento anterior (para no repetir la subida)
+            paths: list[str] = list(item.get("media_paths", []))
             for m in item.get("media", []):
                 p = Path(m)
-                if p.exists():
+                if not p.exists() or str(p) in item.get("uploaded", []):
+                    continue
+                if p.stat().st_size > self.DIRECT_MAX:
+                    paths.append(self._upload_direct(p, item.get("at") or now_iso()))
+                    item.setdefault("uploaded", []).append(str(p))
+                    item["media_paths"] = paths
+                else:
                     files.append(("media", (p.name, p.open("rb"), "video/mp4" if p.suffix == ".mp4" else "image/jpeg")))
-            data = {k: v for k, v in item.items() if k != "media" and v is not None}
+            if paths:
+                data["media_path"] = paths
+            data.pop("uploaded", None)
             r = requests.post(f"{self.cfg.app_url}/api/device/event", data=data, files=files or None,
                               headers={"x-device-key": self.cfg.device_key}, timeout=60)
-            return r.status_code < 500 and r.status_code != 401
+            if 200 <= r.status_code < 300:
+                return True
+            if r.status_code in (401, 408, 429) or r.status_code >= 500:
+                log.warning("evento %s: %s, se reintentará", item.get("kind"), r.status_code)
+                return False
+            log.error("evento %s rechazado (%s): %s", item.get("kind"), r.status_code, r.text[:200])
+            return True  # no tiene arreglo: no bloquea la cola
+        except UploadError as e:
+            log.warning("subida de %s fallida (%s), se reintentará", item.get("kind"), e)
+            return False
         except requests.RequestException:
             return False
         finally:
@@ -270,6 +314,8 @@ class Outbox:
                     for m in item.get("media", []):
                         Path(m).unlink(missing_ok=True)
                 else:
+                    # se guarda lo ya subido (vídeos) para no repetirlo en el siguiente intento
+                    f.write_text(json.dumps(item), encoding="utf-8")
                     break  # sin conexión: se reintenta luego, en orden
             self.wake.wait(10)
             self.wake.clear()
@@ -436,6 +482,7 @@ def sync_loop(cfg: Config, alarm: Alarm, state_file: Path):
     url = f"{cfg.supabase_url}/rest/v1/rpc/alarm_device_sync"
     headers = {"apikey": cfg.supabase_key, "Authorization": f"Bearer {cfg.supabase_key}", "Content-Type": "application/json"}
     fails = 0
+    saved = None
     while True:
         payload = alarm.snapshot_state()
         try:
@@ -464,7 +511,11 @@ def sync_loop(cfg: Config, alarm: Alarm, state_file: Path):
             if fails in (1, 10) or fails % 100 == 0:
                 log.warning("sin conexión (%s): %s", fails, e)
         # se guarda el modo por si se reinicia la Pi (un corte de luz no debe desarmarla)
-        state_file.write_text(json.dumps({"mode": alarm.mode, "changed_by": alarm.changed_by}), encoding="utf-8")
+        # (solo si cambia, para no desgastar la tarjeta microSD escribiendo cada 3 s)
+        current = json.dumps({"mode": alarm.mode, "changed_by": alarm.changed_by})
+        if current != saved:
+            state_file.write_text(current, encoding="utf-8")
+            saved = current
         time.sleep(cfg.sync_seconds if fails == 0 else min(30, cfg.sync_seconds * (1 + fails)))
 
 
