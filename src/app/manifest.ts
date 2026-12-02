@@ -6,6 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "Alarma",
     description: "Alarma del trastero con cámara y sirena",
     lang: "es",
+    id: "/inicio",
     start_url: "/inicio",
     scope: "/",
     display: "standalone",
